@@ -1,0 +1,6 @@
+{
+  "name": "Google Drive Image Gallery",
+  "description": "Standalone dark-themed image gallery widget with Google Drive subfolder filter and camera EXIF metadata overlay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

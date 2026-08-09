@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
   <title>Bildegalleri - Google Sites Widget</title>
   <style>
     :root {
@@ -143,10 +144,12 @@
       font-weight: 700;
     }
 
-    /* Dynamic Masonry Grid Layout (Natural Image Aspect Ratios) */
+    /* Responsive Grid Layout (Prevents grid collapse inside Google Sites iframe) */
     .gallery-grid {
-      column-width: 280px;
-      column-gap: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      width: 100%;
     }
 
     @media (max-width: 640px) {
@@ -161,11 +164,11 @@
         font-size: 12px;
       }
       .gallery-grid {
-        column-width: 200px;
-        column-gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 10px;
       }
       body {
-        padding: 12px;
+        padding: 10px;
       }
     }
 
@@ -425,41 +428,46 @@
     let activeCategory = 'Alle';
 
     /**
-     * Parse camera EXIF from Drive API imageMediaMetadata
+     * Parse camera EXIF from Drive API imageMediaMetadata safely
      */
     function extractDriveExif(file) {
-      const meta = file.imageMediaMetadata || {};
-      
-      let camera = meta.cameraModel || meta.cameraMake || '';
-      if (meta.cameraMake && meta.cameraModel && !meta.cameraModel.toLowerCase().includes(meta.cameraMake.toLowerCase())) {
-        camera = `${meta.cameraMake} ${meta.cameraModel}`;
-      }
-
-      let aperture = meta.aperture ? `f/${Number(meta.aperture).toFixed(1)}` : '';
-
-      let shutter = '';
-      if (meta.exposureTime) {
-        const exp = Number(meta.exposureTime);
-        if (exp < 1 && exp > 0) {
-          shutter = `1/${Math.round(1 / exp)}s`;
-        } else if (exp >= 1) {
-          shutter = `${exp}s`;
+      try {
+        if (!file) return { camera: '', aperture: '', shutter: '', iso: '', focal: '', date: '' };
+        const meta = file.imageMediaMetadata || {};
+        
+        let camera = meta.cameraModel || meta.cameraMake || '';
+        if (meta.cameraMake && meta.cameraModel && !meta.cameraModel.toLowerCase().includes(meta.cameraMake.toLowerCase())) {
+          camera = `${meta.cameraMake} ${meta.cameraModel}`;
         }
+
+        let aperture = meta.aperture ? `f/${Number(meta.aperture).toFixed(1)}` : '';
+
+        let shutter = '';
+        if (meta.exposureTime) {
+          const exp = Number(meta.exposureTime);
+          if (exp < 1 && exp > 0) {
+            shutter = `1/${Math.round(1 / exp)}s`;
+          } else if (exp >= 1) {
+            shutter = `${exp}s`;
+          }
+        }
+
+        let iso = meta.isoSpeed ? `ISO ${meta.isoSpeed}` : '';
+        let focal = meta.focalLength ? `${Math.round(meta.focalLength)}mm` : '';
+
+        let date = '';
+        const dateRaw = meta.time || file.createdTime;
+        if (dateRaw) {
+          try {
+            const d = new Date(dateRaw);
+            date = d.toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
+          } catch(e) {}
+        }
+
+        return { camera, aperture, shutter, iso, focal, date };
+      } catch (err) {
+        return { camera: '', aperture: '', shutter: '', iso: '', focal: '', date: '' };
       }
-
-      let iso = meta.isoSpeed ? `ISO ${meta.isoSpeed}` : '';
-      let focal = meta.focalLength ? `${Math.round(meta.focalLength)}mm` : '';
-
-      let date = '';
-      const dateRaw = meta.time || file.createdTime;
-      if (dateRaw) {
-        try {
-          const d = new Date(dateRaw);
-          date = d.toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
-        } catch(e) {}
-      }
-
-      return { camera, aperture, shutter, iso, focal, date };
     }
 
     /**
@@ -661,8 +669,17 @@
         if (exif.date) chipsHtml += `<div class="meta-chip">${ICONS.date} <span>${exif.date}</span></div>`;
 
         // NO OVERLAY TEXT / NO CATEGORY BADGES ON CARD
+        const isDriveId = item.id && !item.id.startsWith('img-');
+        const fallbackUrl = isDriveId ? `https://drive.google.com/thumbnail?id=${item.id}&sz=w1200` : item.url;
+
         card.innerHTML = `
-          <img src="${item.url}" alt="" loading="lazy" />
+          <img 
+            src="${item.url}" 
+            alt="${item.name || ''}" 
+            loading="lazy" 
+            referrerpolicy="no-referrer"
+            onerror="if(!this.dataset.fallbackTried){this.dataset.fallbackTried='1';this.src='${fallbackUrl}';}"
+          />
           ${chipsHtml ? `<div class="card-overlay"><div class="chips-container">${chipsHtml}</div></div>` : ''}
         `;
 

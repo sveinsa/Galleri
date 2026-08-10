@@ -892,7 +892,7 @@
         card.innerHTML = `
           <img 
             src="${item.url}" 
-            alt="${item.name || ''}" 
+            alt="" 
             loading="lazy" 
             referrerpolicy="no-referrer"
             onerror="if(!this.dataset.fallbackTried){this.dataset.fallbackTried='1';this.src='${fallbackUrl}';}"
@@ -947,14 +947,14 @@
       const chipsContainer = document.getElementById('lightbox-chips');
 
       counter.textContent = `${currentLightboxIndex + 1} / ${currentFilteredImages.length}`;
-      title.textContent = item.name || item.category || 'Bilde';
+      title.textContent = item.category || '';
 
       const isDriveId = item.id && !item.id.startsWith('img-');
       const primaryUrl = isDriveId ? `https://drive.google.com/thumbnail?id=${item.id}&sz=w2400` : item.url;
       const fallbackUrl = isDriveId ? `https://lh3.googleusercontent.com/d/${item.id}` : item.url;
 
       img.src = primaryUrl;
-      img.alt = item.name || '';
+      img.alt = '';
       img.onerror = function() {
         if (this.src !== fallbackUrl) {
           this.src = fallbackUrl;

@@ -236,21 +236,21 @@
     .meta-chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 3px 8px;
-      border-radius: 6px;
+      gap: 2px;
+      padding: 2px 4px;
+      border-radius: 4px;
       background: rgba(18, 18, 22, 0.88);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 11px;
+      font-size: 7.5px;
       font-weight: 500;
       color: #e4e4e7;
     }
 
     .meta-chip svg {
-      width: 12px;
-      height: 12px;
+      width: 8px;
+      height: 8px;
       opacity: 0.85;
       flex-shrink: 0;
     }
@@ -432,15 +432,16 @@
      */
     function extractDriveExif(file) {
       try {
-        if (!file) return { camera: '', aperture: '', shutter: '', iso: '', focal: '', date: '' };
+        if (!file) return { camera: 'no data', aperture: 'no data', shutter: 'no data', iso: 'no data', date: 'no data' };
         const meta = file.imageMediaMetadata || {};
         
         let camera = meta.cameraModel || meta.cameraMake || '';
         if (meta.cameraMake && meta.cameraModel && !meta.cameraModel.toLowerCase().includes(meta.cameraMake.toLowerCase())) {
           camera = `${meta.cameraMake} ${meta.cameraModel}`;
         }
+        camera = camera ? camera : 'no data';
 
-        let aperture = meta.aperture ? `f/${Number(meta.aperture).toFixed(1)}` : '';
+        let aperture = meta.aperture ? `f/${Number(meta.aperture).toFixed(1)}` : 'no data';
 
         let shutter = '';
         if (meta.exposureTime) {
@@ -451,9 +452,11 @@
             shutter = `${exp}s`;
           }
         }
+        shutter = shutter ? shutter : 'no data';
 
-        let iso = meta.isoSpeed ? `ISO ${meta.isoSpeed}` : '';
-        let focal = meta.focalLength ? `${Math.round(meta.focalLength)}mm` : '';
+        let iso = meta.isoSpeed ? `ISO ${meta.isoSpeed}` : 'no data';
+
+        let focal = meta.focalLength ? `${Math.round(meta.focalLength)}mm` : 'no data';
 
         let date = '';
         const dateRaw = meta.time || file.createdTime;
@@ -463,10 +466,11 @@
             date = d.toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
           } catch(e) {}
         }
+        date = date ? date : 'no data';
 
         return { camera, aperture, shutter, iso, focal, date };
       } catch (err) {
-        return { camera: '', aperture: '', shutter: '', iso: '', focal: '', date: '' };
+        return { camera: 'no data', aperture: 'no data', shutter: 'no data', iso: 'no data', focal: 'no data', date: 'no data' };
       }
     }
 
@@ -661,12 +665,12 @@
 
         // Build EXIF chips HTML
         let chipsHtml = '';
-        if (exif.camera) chipsHtml += `<div class="meta-chip">${ICONS.camera} <span>${exif.camera}</span></div>`;
-        if (exif.shutter) chipsHtml += `<div class="meta-chip">${ICONS.shutter} <span>${exif.shutter}</span></div>`;
-        if (exif.aperture) chipsHtml += `<div class="meta-chip">${ICONS.aperture} <span>${exif.aperture}</span></div>`;
-        if (exif.iso) chipsHtml += `<div class="meta-chip">${ICONS.iso} <span>${exif.iso}</span></div>`;
-        if (exif.focal) chipsHtml += `<div class="meta-chip">${ICONS.lens} <span>${exif.focal}</span></div>`;
-        if (exif.date) chipsHtml += `<div class="meta-chip">${ICONS.date} <span>${exif.date}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.camera} <span>${exif.camera || 'no data'}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.shutter} <span>${exif.shutter || 'no data'}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.aperture} <span>${exif.aperture || 'no data'}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.iso} <span>${exif.iso || 'no data'}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.lens} <span>${exif.focal || 'no data'}</span></div>`;
+        chipsHtml += `<div class="meta-chip">${ICONS.date} <span>${exif.date || 'no data'}</span></div>`;
 
         // NO OVERLAY TEXT / NO CATEGORY BADGES ON CARD
         const isDriveId = item.id && !item.id.startsWith('img-');

@@ -182,7 +182,7 @@
       background-color: var(--card-bg);
       border: 1px solid rgba(255, 255, 255, 0.06);
       user-select: none;
-      cursor: zoom-in;
+      cursor: default;
       transform: translateZ(0);
     }
 
@@ -284,70 +284,6 @@
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
-
-    /* Lightbox Overlay */
-    .lightbox {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 9999;
-      background: rgba(0, 0, 0, 0.95);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.3s ease;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-    }
-
-    .lightbox.active {
-      opacity: 1;
-      pointer-events: auto;
-      cursor: zoom-out;
-    }
-
-    .lightbox img {
-      max-width: 95vw;
-      max-height: 95vh;
-      object-fit: contain;
-      border-radius: 8px;
-      transform: scale(0.9);
-      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-    }
-
-    .lightbox.active img {
-      transform: scale(1);
-    }
-
-    .lightbox-close {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      color: white;
-      background: rgba(255,255,255,0.1);
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .lightbox-close:hover {
-      background: rgba(255,255,255,0.2);
-    }
-
-    .lightbox-close svg {
-      width: 24px;
-      height: 24px;
-    }
   </style>
 </head>
 <body>
@@ -376,17 +312,6 @@
       </svg>
       <p>Ingen bilder funnet i denne kategorien.</p>
     </div>
-  </div>
-
-  <!-- Lightbox Overlay -->
-  <div id="lightbox" class="lightbox">
-    <div class="lightbox-close">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </div>
-    <img id="lightbox-img" src="" alt="" referrerpolicy="no-referrer" />
   </div>
 
   <script>
@@ -729,13 +654,10 @@
         const card = document.createElement('div');
         card.className = 'image-card';
 
-        // Add click expand action
+        // NO LIGHTBOX / NO CLICK EXPAND: Prevent any click action
         card.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          const isDriveId = item.id && !item.id.startsWith('img-');
-          const lightboxUrl = isDriveId ? `https://drive.google.com/thumbnail?id=${item.id}&sz=w2400` : item.url;
-          openLightbox(item.url, lightboxUrl);
         });
 
         const exif = item.exif || {};
@@ -771,52 +693,7 @@
     // Initialize Widget on DOM Content Loaded
     document.addEventListener('DOMContentLoaded', () => {
       loadGoogleDriveData();
-      
-      const lightbox = document.getElementById('lightbox');
-      const closeBtn = document.querySelector('.lightbox-close');
-
-      const closeLightbox = () => {
-        lightbox.classList.remove('active');
-        document.body.style.overflow = '';
-        setTimeout(() => {
-          document.getElementById('lightbox-img').src = '';
-        }, 300); // Wait for transition
-      };
-
-      lightbox.addEventListener('click', (e) => {
-        if (e.target === lightbox || e.target.closest('.lightbox-close')) {
-          closeLightbox();
-        }
-      });
-      
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && lightbox.classList.contains('active')) {
-          closeLightbox();
-        }
-      });
     });
-
-    /**
-     * Open Lightbox
-     */
-    function openLightbox(url, fallbackUrl) {
-      const lightbox = document.getElementById('lightbox');
-      const img = document.getElementById('lightbox-img');
-      img.src = url;
-      img.onerror = function() {
-        if (this.src !== fallbackUrl) {
-          this.src = fallbackUrl;
-        }
-      };
-      lightbox.classList.add('active');
-      document.body.style.overflow = 'hidden';
-      
-      // Scroll smoothly to top of the modal/iframe
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      try {
-        lightbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } catch (err) {}
-    }
   </script>
 </body>
 </html>

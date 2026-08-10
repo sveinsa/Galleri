@@ -288,9 +288,12 @@
     /* Lightbox Overlay */
     .lightbox {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
       background: rgba(0, 0, 0, 0.95);
-      z-index: 1000;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -774,6 +777,7 @@
 
       const closeLightbox = () => {
         lightbox.classList.remove('active');
+        document.body.style.overflow = '';
         setTimeout(() => {
           document.getElementById('lightbox-img').src = '';
         }, 300); // Wait for transition
@@ -805,6 +809,13 @@
         }
       };
       lightbox.classList.add('active');
+      document.body.style.overflow = 'hidden';
+      
+      // Scroll smoothly to top of the modal/iframe
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try {
+        lightbox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {}
     }
   </script>
 </body>

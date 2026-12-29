@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <title>Bildegalleri - Google Sites Widget</title>
+  <title>Bildegalleri | laviso.no</title>
   <style>
     :root {
       color-scheme: dark;
@@ -144,11 +144,12 @@
       font-weight: 700;
     }
 
-    /* Responsive Grid Layout (Prevents grid collapse inside Google Sites iframe) */
+    /* Rader i samme høyde. Bredde og høyde per bilde settes i layoutGrid() */
     .gallery-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 12px;
+      --gap: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap);
       width: 100%;
     }
 
@@ -164,8 +165,7 @@
         font-size: 12px;
       }
       .gallery-grid {
-        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-        gap: 10px;
+        --gap: 6px;
       }
       body {
         padding: 10px;
@@ -175,26 +175,19 @@
     /* Image Card */
     .image-card {
       position: relative;
-      break-inside: avoid;
-      margin-bottom: 16px;
-      border-radius: 12px;
+      flex: none;
+      border-radius: 6px;
       overflow: hidden;
       background-color: var(--card-bg);
-      border: 1px solid rgba(255, 255, 255, 0.06);
       user-select: none;
       cursor: pointer;
       transform: translateZ(0);
     }
 
-    @media (max-width: 640px) {
-      .image-card {
-        margin-bottom: 12px;
-      }
-    }
-
     .image-card img {
       width: 100%;
-      height: auto;
+      height: 100%;
+      object-fit: cover;
       display: block;
       transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease;
       will-change: transform, filter;
@@ -271,10 +264,9 @@
 
     /* Skeleton Loading Cards */
     .skeleton-card {
-      aspect-ratio: 4 / 3;
-      border-radius: 12px;
-      margin-bottom: 16px;
-      break-inside: avoid;
+      flex: 1 1 260px;
+      aspect-ratio: 3 / 2;
+      border-radius: 6px;
       background: linear-gradient(90deg, #121215 25%, #1f1f25 50%, #121215 75%);
       background-size: 200% 100%;
       animation: skeleton-shimmer 1.5s infinite;
@@ -673,8 +665,9 @@
         const dateRaw = meta.time || file.createdTime;
         if (dateRaw) {
           try {
-            const d = new Date(dateRaw);
-            date = d.toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
+            // Kameradato kommer som «2026:07:25 19:37:00»
+            const d = new Date(String(dateRaw).replace(/^(\d{4}):(\d{2}):(\d{2}) /, '$1-$2-$3T'));
+            if (!isNaN(d)) date = d.toLocaleDateString('no-NO', { day: 'numeric', month: 'short', year: 'numeric' });
           } catch(e) {}
         }
         date = date ? date : 'no data';
@@ -683,6 +676,15 @@
       } catch (err) {
         return { camera: 'no data', aperture: 'no data', shutter: 'no data', iso: 'no data', focal: 'no data', date: 'no data' };
       }
+    }
+
+    /**
+     * Bildets format (bredde / høyde) fra Drive. Rettes i renderGalleryGrid() hvis bildet viser seg å være annerledes.
+     */
+    function driveRatio(file) {
+      const meta = file.imageMediaMetadata || {};
+      if (!meta.width || !meta.height) return 1.5;
+      return meta.rotation % 2 ? meta.height / meta.width : meta.width / meta.height;
     }
 
     /**
@@ -755,6 +757,7 @@
                     name: f.name.replace(/\.[^/.]+$/, ""),
                     category: cleanSubName,
                     url: imgUrl,
+                    ratio: driveRatio(f),
                     exif: extractDriveExif(f)
                   });
                 });
@@ -777,6 +780,7 @@
                 name: f.name.replace(/\.[^/.]+$/, ""),
                 category: 'Annet',
                 url: imgUrl,
+                ratio: driveRatio(f),
                 exif: extractDriveExif(f)
               });
             });
@@ -842,6 +846,50 @@
     }
 
     /**
+     * Legger bildene i rader som fyller hele bredden. Alle bilder i en rad har samme høyde,
+     * og hvert bilde beholder sitt eget format, så ingenting beskjæres og det blir ingen tomme felt.
+     */
+    function layoutGrid() {
+      const grid = document.getElementById('gallery-grid');
+      const cards = grid.querySelectorAll('.image-card');
+      if (!cards.length) return;
+      const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+      const width = grid.clientWidth;
+      const target = width < 500 ? 210 : width < 900 ? 260 : 330;
+
+      const ratios = currentFilteredImages.map(item => item.ratio || 1.5);
+
+      // Finner den inndelingen der alle radene, også den siste, havner nærmest ønsket høyde
+      const best = [{ cost: 0 }];
+      for (let end = 1; end <= ratios.length; end++) {
+        let sum = 0;
+        best[end] = { cost: Infinity };
+        for (let start = end - 1; start >= 0; start--) {
+          sum += ratios[start];
+          const height = (width - 0.5 - gap * (end - start - 1)) / sum;
+          if (height < target * 0.35 && start < end - 1) break;
+          const cost = best[start].cost + Math.log(height / target) ** 2;
+          if (cost < best[end].cost) best[end] = { cost, start, height };
+        }
+      }
+
+      for (let end = ratios.length; end > 0; end = best[end].start) {
+        // Et par enkeltbilder alene i en kategori skal ikke blåses opp til full bredde
+        const height = Math.min(best[end].height, target * 1.7);
+        for (let i = best[end].start; i < end; i++) {
+          cards[i].style.width = `${Math.floor(height * ratios[i] * 100) / 100}px`;
+          cards[i].style.height = `${height.toFixed(2)}px`;
+        }
+      }
+    }
+
+    let layoutTimer = 0;
+    function requestLayout() {
+      cancelAnimationFrame(layoutTimer);
+      layoutTimer = requestAnimationFrame(layoutGrid);
+    }
+
+    /**
      * Render Gallery Grid Items in Natural Aspect Ratio
      */
     function renderGalleryGrid() {
@@ -876,14 +924,11 @@
 
         const exif = item.exif || {};
 
-        // Build EXIF chips HTML
-        let chipsHtml = '';
-        chipsHtml += `<div class="meta-chip">${ICONS.camera} <span>${exif.camera || 'no data'}</span></div>`;
-        chipsHtml += `<div class="meta-chip">${ICONS.shutter} <span>${exif.shutter || 'no data'}</span></div>`;
-        chipsHtml += `<div class="meta-chip">${ICONS.aperture} <span>${exif.aperture || 'no data'}</span></div>`;
-        chipsHtml += `<div class="meta-chip">${ICONS.iso} <span>${exif.iso || 'no data'}</span></div>`;
-        chipsHtml += `<div class="meta-chip">${ICONS.lens} <span>${exif.focal || 'no data'}</span></div>`;
-        chipsHtml += `<div class="meta-chip">${ICONS.date} <span>${exif.date || 'no data'}</span></div>`;
+        // Bare opplysninger som finnes, vises
+        const chipsHtml = [['camera', 'camera'], ['shutter', 'shutter'], ['aperture', 'aperture'], ['iso', 'iso'], ['lens', 'focal'], ['date', 'date']]
+          .filter(([, key]) => exif[key] && exif[key] !== 'no data')
+          .map(([icon, key]) => `<div class="meta-chip">${ICONS[icon]} <span>${exif[key]}</span></div>`)
+          .join('');
 
         // NO OVERLAY TEXT / NO CATEGORY BADGES ON CARD
         const isDriveId = item.id && !item.id.startsWith('img-');
@@ -900,8 +945,19 @@
           ${chipsHtml ? `<div class="card-overlay"><div class="chips-container">${chipsHtml}</div></div>` : ''}
         `;
 
+        const img = card.querySelector('img');
+        img.addEventListener('load', () => {
+          const ratio = img.naturalWidth / img.naturalHeight;
+          if (ratio && Math.abs(ratio / item.ratio - 1) > 0.01) {
+            item.ratio = ratio;
+            requestLayout();
+          }
+        });
+
         grid.appendChild(card);
       });
+
+      layoutGrid();
     }
 
     /**
@@ -1041,6 +1097,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       initLightboxEvents();
       loadGoogleDriveData();
+      new ResizeObserver(requestLayout).observe(document.getElementById('gallery-grid'));
     });
   </script>
 </body>
